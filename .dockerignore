@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+.openai
+.dev.vars
+.wrangler
+node_modules
+dist
+data
+test-results
+playwright-report
+build.log

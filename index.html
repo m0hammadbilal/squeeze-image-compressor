@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Squeeze: Free Online Image Compressor, Resizer &amp; WebP Converter</title>
+  <meta name="description" content="Squeeze is a free, private image compressor and resizer. Batch compress JPG, PNG and WebP to WebP or AVIF, compare before and after, export a ZIP. Runs in your browser, nothing is uploaded.">
+  <meta name="keywords" content="image compressor, compress images online, resize images, WebP converter, AVIF converter, batch image compression, optimize images for WordPress, private image optimizer, no upload">
+  <meta name="author" content="Mohammad Bilal">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="theme-color" content="#0C0B0F">
+  <link rel="canonical" href="https://squeeze-image-compressor.vercel.app/">
+  <link rel="alternate" hreflang="en" href="https://squeeze-image-compressor.vercel.app/">
+  <link rel="alternate" hreflang="x-default" href="https://squeeze-image-compressor.vercel.app/">
+  <meta property="og:site_name" content="Squeeze">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://squeeze-image-compressor.vercel.app/">
+  <meta property="og:title" content="Squeeze: Free Online Image Compressor &amp; Resizer">
+  <meta property="og:description" content="Batch compress and resize images to WebP, AVIF and more. Compare before and after. Private: files never leave your browser.">
+  <meta property="og:image" content="https://squeeze-image-compressor.vercel.app/social.jpg">
+  <meta property="og:image:alt" content="Squeeze image compressor">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Squeeze: Free Online Image Compressor &amp; Resizer">
+  <meta name="twitter:description" content="Batch compress and resize images to WebP, AVIF and more, privately in your browser.">
+  <meta name="twitter:image" content="https://squeeze-image-compressor.vercel.app/social.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://squeeze-image-compressor.vercel.app/#app","name":"Squeeze","url":"https://squeeze-image-compressor.vercel.app/","description":"Free in-browser image compressor and resizer. Batch compress images to WebP, AVIF, MozJPEG, PNG and JPEG XL with side-by-side comparison. Files never leave your device.","applicationCategory":"MultimediaApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires a modern browser with WebAssembly","isAccessibleForFree":true,"inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://squeeze-image-compressor.vercel.app/social.jpg","featureList":["Batch image compression","Resize images with locked aspect ratio","Export WebP, AVIF, MozJPEG, OxiPNG, JPEG XL and QOI","A/B before and after comparison","ZIP export for whole batches","Private: processing happens in the browser"],"author":{"@type":"Person","name":"Mohammad Bilal","url":"https://github.com/m0hammadbilal"}},{"@type":"WebSite","@id":"https://squeeze-image-compressor.vercel.app/#site","url":"https://squeeze-image-compressor.vercel.app/","name":"Squeeze","inLanguage":"en"}]}</script>
+  <link rel="icon" href="/mark.png" type="image/png">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <noscript><p style="padding:2rem;color:#fff;font-family:sans-serif">Squeeze needs JavaScript and WebAssembly to compress images in your browser. Please enable JavaScript.</p></noscript>
+  <header class="topbar">
+    <button class="brand" id="home" aria-label="Squeeze home"><picture><source media="(max-width: 560px)" srcset="/mark.png"><img src="/logo-ui.webp" alt="Squeeze"></picture></button>
+    <div class="top-actions" id="editor-header" hidden></div>
+    <details class="opening-menu" id="opening-menu">
+      <summary aria-label="More options" title="More options"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary>
+      <div class="opening-menu-panel" id="opening-menu-panel">
+        <button id="folder-open" class="button quiet" hidden>Open folder</button>
+      </div>
+    </details>
+  </header>
+  <main id="main">
+    <section class="opening" id="opening">
+      <div class="opening-inner">
+        <h1 class="sr-only">Squeeze: free online image compressor and resizer</h1>
+        <p class="sr-only">Squeeze compresses and resizes images directly in your browser. Drop JPG, PNG, WebP or AVIF files, pick a preset such as Website WebP 2000 px, compare the result with the original and download a single file or a ZIP of the whole batch. Supported outputs include WebP, AVIF, MozJPEG, OxiPNG, JPEG XL and QOI. Your images are processed locally and are never uploaded.</p>
+        <button class="drop" id="drop" type="button" aria-label="Drop images here or browse files">
+          <img class="drop-art" src="/src/assets/drop-stack.webp" alt="" width="640" height="427" draggable="false" fetchpriority="high">
+          <span class="drop-title">Drop images</span>
+          <span class="drop-caption"><span>Browse files</span> or paste</span>
+        </button>
+        <button id="sample" class="text-button sample-button">Try a sample</button>
+      </div>
+    </section>
+    <section id="editor" class="editor" aria-label="Image editor" hidden></section>
+  </main>
+  <input type="file" id="files" accept="image/*,.qoi,.jxl" multiple hidden>
+  <input type="file" id="folder" accept="image/*,.qoi,.jxl" webkitdirectory multiple hidden>
+  <p id="announcer" class="sr-only" aria-live="polite"></p>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0c0b0f">
+  <title>Squeeze Admin — Traffic and usage</title>
+  <link rel="icon" href="/mark.png" type="image/png">
+  <link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/admin.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/" aria-label="Squeeze home"><picture><source media="(max-width:560px)" srcset="/mark.png"><img src="/logo-ui.webp" alt="Squeeze"></picture></a><div class="top-actions"></div><a href="/" class="button quiet">Open Squeeze</a></header>
+  <main class="admin">
+    <h1>Traffic and usage</h1>
+    <form id="range" class="admin-range" aria-label="Date range">
+      <div class="segmented" aria-label="Quick date ranges"><button type="button" data-days="1">Today</button><button type="button" data-days="7">7 days</button><button type="button" data-days="30" aria-pressed="true">30 days</button></div>
+      <label class="field">From (UTC)<input type="date" id="from" required></label>
+      <label class="field">To (UTC)<input type="date" id="to" required></label>
+      <button class="button">Apply dates</button>
+    </form>
+    <p id="admin-status" role="status"></p>
+    <div id="summary" class="admin-summary"></div>
+    <div class="admin-grid">
+      <section class="admin-card"><h2>Visits over time</h2><div id="times"></div></section>
+      <section class="admin-card"><h2>Top referrers</h2><div id="referrers"></div></section>
+      <section class="admin-card"><h2>Device categories</h2><div id="devices"></div></section>
+    </div>
+    <section class="admin-card activity"><h2>Recent activity</h2><div class="activity-table" id="activity"></div>
+      <nav aria-label="Activity pages"><button id="previous" class="button">Previous</button><span id="page"></span><button id="next" class="button">Next</button></nav>
+    </section>
+  </main>
+  <script type="module" src="/src/admin.ts"></script>
+</body>
+</html>
