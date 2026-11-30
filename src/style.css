@@ -169,7 +169,6 @@ dialog .notice {margin-top:10px}
   .queue-item input[type=checkbox] {margin:8px}
   .panel-scroll summary {min-height:44px;display:flex;align-items:center}
   .toolbar .button {min-height:44px}
-  .brand {min-width:44px;justify-content:center}
 }
 @media (max-width:560px) {
   .brand img {width:34px}
