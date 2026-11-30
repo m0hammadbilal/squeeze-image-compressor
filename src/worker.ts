@@ -6,8 +6,16 @@ function canvas(w: number, h: number) {
   if (!ctx) throw new Error('This browser does not support worker image processing.');
   return {surface,ctx};
 }
+// Source photos are only decoded by the browser (or a WASM codec), so the cap is generous; large sources are
+// downscaled in stages below. The output cap protects the encoders, which hold full RGBA pixels in memory.
+const MAX_SOURCE_PIXELS = 400_000_000, MAX_SOURCE_SIDE = 65_535;
+const MAX_OUTPUT_PIXELS = 64_000_000, MAX_OUTPUT_SIDE = 32_767;
+const STAGE_PIXELS = 24_000_000;
 function limit(w: number,h: number) {
-  if (w > 16000 || h > 16000 || w*h > 42_000_000) throw new Error('Image exceeds the 42 megapixel or 16,000 px processing limit.');
+  if (w > MAX_SOURCE_SIDE || h > MAX_SOURCE_SIDE || w*h > MAX_SOURCE_PIXELS) throw new Error('This image is larger than 400 megapixels and cannot be processed in the browser.');
+}
+function outputLimit(w: number,h: number) {
+  if (w > MAX_OUTPUT_SIDE || h > MAX_OUTPUT_SIDE || w*h > MAX_OUTPUT_PIXELS) throw new Error('The output would exceed 64 megapixels. Choose a smaller output size.');
 }
 const label = (u: Uint8Array, i: number, n: number) => String.fromCharCode(...u.subarray(i,i+n));
 function animated(buffer: ArrayBuffer) {
@@ -51,7 +59,11 @@ async function decode(file: File, data: ArrayBuffer,exact=false) {
   if(exact && label(a,0,4)==='RIFF' && label(a,8,4)==='WEBP') return (await import('@jsquash/webp/decode.js')).default(data);
   if (label(a,0,4)==='qoif') return (await import('@jsquash/qoi/decode.js')).default(data);
   if (/\.jxl$/i.test(file.name) || (a[0]===255 && a[1]===10) || label(a,4,4)==='JXL ') return (await import('@jsquash/jxl/decode.js')).default(data);
-  return createImageBitmap(file,{imageOrientation:'from-image'});
+  try {return await createImageBitmap(file,{imageOrientation:'from-image'});}
+  catch(error) {
+    if((error as Error).name==='InvalidStateError' || (error as Error).name==='EncodingError') throw new Error('This image could not be decoded. The file may be damaged or in an unsupported format.');
+    throw new Error('The browser ran out of memory decoding this image. Close other tabs and try again.');
+  }
 }
 function quantize(data: ImageData, colors: number, dither: boolean) {
   const histogram = new Map<number, number>();
@@ -149,7 +161,7 @@ async function renderDecoded(blob: Blob, s: Settings) {
   }
 }
 async function processImage(file: File,s: Settings,preview: boolean,variant?: number) {
-  if(file.size>120_000_000) throw new Error('Files over 120 MB are too large to process.');
+  if(file.size>400_000_000) throw new Error('Files over 400 MB are too large to process.');
   const buffer=await file.arrayBuffer();
   const animation=animated(buffer);
   if(animation && s.format!=='original' && !s.flatten) throw new Error('Animated image. Choose Original passthrough or enable first-frame export.');
@@ -183,13 +195,25 @@ async function processImage(file: File,s: Settings,preview: boolean,variant?: nu
       g.height=Math.max(1,Math.round(g.height*variant/g.width));
       g.width=variant;
     }
-    limit(g.width,g.height);
-    const cropWidth=Math.max(1,Math.round(g.sw)),cropHeight=Math.max(1,Math.round(g.sh));
-    const cropped=canvas(cropWidth,cropHeight);
-    cropped.ctx.drawImage(source,g.x,g.y,g.sw,g.sh,0,0,cropWidth,cropHeight);
-    const sourcePreview=preview?(s.rotate || src instanceof ImageData || g.x || g.y
+    outputLimit(g.width,g.height);
+    let cropWidth=Math.max(1,Math.round(g.sw)),cropHeight=Math.max(1,Math.round(g.sh));
+    // Very large crops are shrunk in the browser to about twice the output size first, so only a modest
+    // pixel buffer is ever read back. The Lanczos (or chosen) resize then runs from that intermediate.
+    let stageWidth=cropWidth,stageHeight=cropHeight;
+    if(cropWidth*cropHeight>STAGE_PIXELS && (g.width<cropWidth || g.height<cropHeight)) {
+      const factor=Math.min(1,Math.max(g.width*2/cropWidth,g.height*2/cropHeight));
+      stageWidth=Math.max(g.width,Math.round(cropWidth*factor));
+      stageHeight=Math.max(g.height,Math.round(cropHeight*factor));
+      stageWidth=Math.min(stageWidth,cropWidth);stageHeight=Math.min(stageHeight,cropHeight);
+    }
+    const cropped=canvas(stageWidth,stageHeight);
+    cropped.ctx.imageSmoothingQuality='high';
+    cropped.ctx.drawImage(source,g.x,g.y,g.sw,g.sh,0,0,stageWidth,stageHeight);
+    const staged=stageWidth!==cropWidth || stageHeight!==cropHeight;
+    cropWidth=stageWidth;cropHeight=stageHeight;
+    const sourcePreview=preview?(s.rotate || src instanceof ImageData || g.x || g.y || staged
       ? await cropped.surface.convertToBlob():file):undefined;
-    const direct=preserve && src instanceof ImageData && !s.rotate && !g.x && !g.y;
+    const direct=preserve && src instanceof ImageData && !s.rotate && !g.x && !g.y && !staged;
     let pixels=direct?src:cropped.ctx.getImageData(0,0,cropWidth,cropHeight);
     if(g.width!==cropWidth || g.height!==cropHeight) {
       if(s.method==='browserPixelated') {
