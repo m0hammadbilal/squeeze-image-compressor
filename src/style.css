@@ -159,7 +159,7 @@ dialog .notice {margin-top:10px}
   .toolbar .button {font-size:14px;padding-inline:8px}
 }
 @media (pointer:coarse) {
-  .segmented button {min-height:40px;padding-inline:12px}
+  .segmented button {min-height:40px}
   .tabs button {min-height:44px}
   .preset-actions button {min-height:44px;padding-inline:10px}
   .field input:not([type=checkbox]),.field select {min-height:44px}
