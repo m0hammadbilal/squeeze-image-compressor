@@ -11,3 +11,6 @@ playwright-report/
 build.log
 .openai/
 .vercel/
+
+.vercel
+.env*

@@ -2,7 +2,7 @@
   "name": "squeeze",
   "version": "1.0.0",
   "description": "Free, private, in-browser batch image compressor and resizer. WebP, AVIF, MozJPEG, PNG, JPEG XL.",
-  "homepage": "https://squeeze-image-compressor.vercel.app",
+  "homepage": "https://squeeze-image-optimizer.vercel.app",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/m0hammadbilal/squeeze-image-compressor.git"

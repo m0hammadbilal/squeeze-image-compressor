@@ -6,14 +6,14 @@
 
 **Batch compress, resize and convert images to WebP, AVIF, MozJPEG, PNG and JPEG XL. Privately, in your browser.**
 
-[![Live demo](https://img.shields.io/badge/Live%20demo-squeeze--image--compressor.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://squeeze-image-compressor.vercel.app)
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=flat-square&logo=vercel)](https://squeeze-image-compressor.vercel.app)
+[![Live demo](https://img.shields.io/badge/Live%20demo-squeeze--image--optimizer.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://squeeze-image-optimizer.vercel.app)
+[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=flat-square&logo=vercel)](https://squeeze-image-optimizer.vercel.app)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?style=flat-square&logo=webassembly&logoColor=white)
 ![No uploads](https://img.shields.io/badge/Privacy-no%20uploads-2ea44f?style=flat-square)
 
-### [Open Squeeze](https://squeeze-image-compressor.vercel.app)
+### [Open Squeeze](https://squeeze-image-optimizer.vercel.app)
 
 </div>
 
@@ -30,7 +30,7 @@
 
 ## Try it
 
-Open **[https://squeeze-image-compressor.vercel.app](https://squeeze-image-compressor.vercel.app)**, drop some images (or press *Try a sample*), choose a preset and download.
+Open **[https://squeeze-image-optimizer.vercel.app](https://squeeze-image-optimizer.vercel.app)**, drop some images (or press *Try a sample*), choose a preset and download.
 
 ## Tech stack
 
@@ -38,7 +38,7 @@ TypeScript, Vite, Web Workers, OffscreenCanvas, [jSquash](https://github.com/jam
 
 ## Hosting
 
-The public demo is the static client deployed on [Vercel](https://squeeze-image-compressor.vercel.app), with aggregate analytics switched off. The Node/SQLite and Cloudflare Workers/D1 server targets described below are for self-hosting with analytics.
+The public demo is the static client deployed on [Vercel](https://squeeze-image-optimizer.vercel.app), with aggregate analytics switched off. The Node/SQLite and Cloudflare Workers/D1 server targets described below are for self-hosting with analytics.
 
 ## Author
 
