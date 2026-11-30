@@ -151,12 +151,25 @@ dialog .notice {margin-top:10px}
 
 @media (max-width:800px) {
   .topbar {min-height:53px;padding:4px 8px;gap:8px}
-  .inspector {position:absolute;grid-area:auto;z-index:5;bottom:var(--editor-footer-height,68px);right:0;border:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -9px 30px #000a;width:min(100%,380px);max-height:min(65%,430px)}
+  .inspector {position:absolute;grid-area:auto;z-index:5;bottom:var(--editor-footer-height,68px);right:0;border:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -9px 30px #000a;width:min(100%,380px);max-height:min(52%,400px)}
   .editor {position:relative;grid-template-columns:minmax(0,1fr)}
   .editor-footer {grid-template-columns:minmax(0,1fr) auto;gap:6px 9px;padding:7px 9px}
   .toolbar {grid-column:1/-1;grid-row:2;justify-content:flex-start}
   .export-dock {grid-column:2;grid-row:1}
   .toolbar .button {font-size:14px;padding-inline:8px}
+}
+@media (pointer:coarse) {
+  .segmented button {min-height:40px;padding-inline:12px}
+  .tabs button {min-height:44px}
+  .preset-actions button {min-height:44px;padding-inline:10px}
+  .field input:not([type=checkbox]),.field select {min-height:44px}
+  .field input[type=range] {min-height:40px}
+  .check {min-height:44px;gap:12px}
+  input[type=checkbox],.check input {width:22px;height:22px}
+  .queue-item input[type=checkbox] {margin:8px}
+  .panel-scroll summary {min-height:44px;display:flex;align-items:center}
+  .toolbar .button {min-height:44px}
+  .brand {min-width:44px;justify-content:center}
 }
 @media (max-width:560px) {
   .brand img {width:34px}
