@@ -202,6 +202,30 @@ dialog::backdrop {background:#07040dc9;backdrop-filter:blur(6px)}
   .gallery {padding:10px 12px 12px;gap:8px}
 }
 
+/* ---------- desktop: thumbnails in a vertical left sidebar ---------- */
+@media (min-width:801px) {
+  .editor {grid-template-rows:minmax(0,1fr) auto}
+  .workspace {grid-column:1;grid-row:1}
+  .inspector {grid-column:2;grid-row:1}
+  .editor-footer {grid-column:1 / -1;grid-row:2}
+  .editor:has(.gallery:not([hidden])) {grid-template-columns:clamp(150px,18vw,250px) minmax(0,1fr) auto}
+  .editor:has(.gallery:not([hidden])) .gallery {grid-column:1;grid-row:1;grid-template-rows:auto minmax(0,1fr);min-height:0;padding:12px 10px 10px;gap:10px}
+  .editor:has(.gallery:not([hidden])) .workspace {grid-column:2}
+  .editor:has(.gallery:not([hidden])) .inspector {grid-column:3}
+  .gallery-head {display:grid;gap:8px;font-size:14px}
+  .gallery-title {flex-wrap:wrap;white-space:normal;row-gap:2px}
+  .gallery-status {justify-self:start;white-space:normal;padding:4px 11px;font-size:13px}
+  .gallery-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;min-height:0;overflow:hidden}
+  .gallery-arrow {display:none}
+  .gallery-track {
+    flex-direction:column;gap:10px;overflow-x:hidden;overflow-y:auto;min-height:0;padding:4px 6px 6px 2px;
+    scroll-snap-type:y proximity;overscroll-behavior:contain
+  }
+  .thumb {width:100%;scroll-snap-align:start}
+  .thumb:hover {transform:none}
+  .thumb-label {font-size:13px}
+}
+
 /* ---------- tablet and phone ---------- */
 @media (max-width:800px) {
   .topbar,body:has(#opening:not([hidden])) .topbar {min-height:56px;padding:8px 10px 0}

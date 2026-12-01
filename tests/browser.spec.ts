@@ -52,12 +52,14 @@ test('adding another image unlocks overrides and ZIP download immediately',async
   await page.goto('/');
   await upload(page,'first.png','image/png',logo);
   await expect(page.locator('#metrics')).toContainText('256 × 256',{timeout:25_000});
-  await upload(page,'first.png','image/png',logo);
+  // two or more images are compressed one by one and the ZIP is saved automatically
+  const [batch]=await Promise.all([page.waitForEvent('download',{timeout:30_000}),upload(page,'first.png','image/png',logo)]);
   await expect(page.getByRole('button',{name:'2 files',exact:true})).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Process batch'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Batch ZIP'})).toHaveCount(0);
   await page.getByLabel('Override this image').check();
   await expect(page.getByLabel('Override this image')).toBeChecked();
-  const [batch]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Batch ZIP',exact:true}).click()]);
   const {ZipReader,Uint8ArrayReader}=await import('@zip.js/zip.js');
   const zip=new ZipReader(new Uint8ArrayReader(readFileSync((await batch.path())!)));
   expect((await zip.getEntries()).map(entry=>entry.filename)).toEqual(['first.webp','first-2.webp']);
@@ -69,7 +71,12 @@ test('opening batch import keeps each file and private endpoints are inaccessibl
   await page.getByRole('button',{name:'2 files',exact:true}).click();
   const queue=page.getByRole('dialog',{name:'Images',exact:true});
   await queue.getByRole('button',{name:'second.png',exact:true}).click();
-  expect((await result(page)).file).toBe('second.webp');
+  const saved=await result(page); // with several images the download button saves one ZIP of all of them
+  expect(saved.file).toBe('Squeeze-images.zip');
+  const {ZipReader,Uint8ArrayReader}=await import('@zip.js/zip.js');
+  const zip=new ZipReader(new Uint8ArrayReader(saved.bytes));
+  expect((await zip.getEntries()).map(entry=>entry.filename).sort()).toEqual(['first.webp','second.webp']);
+  await zip.close();
   for(const route of ['/admin','/admin.html','/api/admin/analytics','/api/account','/auth/signin','/auth-popup.js']) {
     expect((await request.get(route)).status()).toBe(404);
   }

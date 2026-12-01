@@ -125,6 +125,24 @@ export class Editor {
     if(empty) {this.index=0;this.split=50;this.zoom=0;this.pan={x:0,y:0};}
     this.resultsChanged();
     this.refresh();
+    // One image: saved as soon as it is compressed. Several: compressed one by one, then a ZIP is saved.
+    this.autoSingle=this.count===1;
+    if(this.count>1) {clearTimeout(this.autoTimer);this.autoQueued=true;this.autoTimer=window.setTimeout(()=>void this.auto(true),150);}
+  }
+  private autoSingle=false;
+  private autoBusy=false;
+  private autoQueued=false;
+  private autoTimer=0;
+  private async auto(save:boolean) {
+    this.autoQueued=false;
+    if(this.autoBusy || this.count<2) return;
+    this.autoBusy=true;
+    try {
+      const pending=()=>this.entries.some(item=>!['Failed','Cancelled'].includes(item.state) && (item.state!=='Ready' || item.key!==this.fingerprint(item)));
+      while(pending()) if(!await this.process(this.entries.slice())) return;
+      if(save) await this.exportBatch(this.entries.slice());
+    } catch(error) {this.hooks.toast((error as Error).message);}
+    finally {this.autoBusy=false;}
   }
   visibility(visible:boolean) {
     this.shown=visible;
@@ -151,6 +169,7 @@ export class Editor {
     const entry=this.current;
     if(!entry || !this.shown) return;
     if(entry.state==='Failed' || entry.state==='Cancelled') return;
+    if(this.count>1 && (this.autoBusy || this.autoQueued)) return; // the automatic one-by-one run produces this image
     const version=++this.version;
     const config=entry.settings??this.settings;
     const key=this.fingerprint(entry);
@@ -163,6 +182,11 @@ export class Editor {
         const result=await this.pool.run('preview:'+entry.id,entry.file,config,true,undefined,percent=>this.progress(entry,percent));
         if(version!==this.version || this.current!==entry || this.fingerprint(entry)!==key) return;
         this.complete(entry,result,key);
+        if(this.autoSingle && this.count===1) {
+          this.autoSingle=false;
+          download(result.blob,outputName(entry.file.name,this.effective,{...this.ex,folders:false}));
+          event('single_export',{images:1,saved:entry.file.size-result.blob.size});
+        }
       }
       if(this.ab && this.reference) {
         const a=await this.pool.run('preview:a:'+entry.id,entry.file,this.reference,true);
@@ -191,6 +215,7 @@ export class Editor {
     this.resultsChanged();
     this.renderStage();this.renderToolbar();this.renderQueue();
     this.schedule(80);
+    if(this.count>1) {clearTimeout(this.autoTimer);this.autoQueued=true;this.autoTimer=window.setTimeout(()=>void this.auto(false),500);}
     save('recent',{preset:this.preset,settings:this.settings});
   }
   private renderPanel() {
@@ -260,10 +285,11 @@ export class Editor {
     const shown=this.batch&&this.count>1?'':status; // the gallery header reports batch progress
     toolbar.innerHTML=`<span class="status" title="${esc(shown)}">${esc(shown)}</span>`+
       (this.ab?button('capture-a','Set A'):'')+
-      (this.batch?button('cancel','Cancel'):this.count>1?button('process','Process batch',{graphic:'play'}):'')+
+      (this.batch?button('cancel','Cancel'):'')+
       (entry.state==='Failed' || entry.state==='Cancelled'?button('retry','Retry'):'')+
-      (this.count>1?button('zip-selected','Selected ZIP',{graphic:'archive'})+button('zip-all','Batch ZIP',{kind:'primary',graphic:'layers'}):'');
-    document.querySelector<HTMLButtonElement>('[data-action=download]')!.disabled=!ready;
+      (this.count>1?button('zip-selected','Selected ZIP',{graphic:'archive'}):'');
+    const allReady=this.entries.every(item=>item.state==='Ready' && !!item.result);
+    document.querySelector<HTMLButtonElement>('[data-action=download]')!.disabled=this.count>1?!allReady||this.batch:!ready;
     toolbar.querySelectorAll<HTMLButtonElement>('[data-action^=zip]').forEach(item=>item.disabled=this.batch);
     const selected=toolbar.querySelector<HTMLButtonElement>('[data-action=zip-selected]');
     if(selected && !this.entries.some(item=>item.selected)) selected.disabled=true;
@@ -423,6 +449,11 @@ export class Editor {
   private revealThumb() {
     const el=this.current&&this.thumbEls.get(this.current.id),track=byId('gallery-track');
     if(!el) return;
+    if(getComputedStyle(track).flexDirection==='column') {
+      if(el.offsetTop<track.scrollTop) track.scrollTo({top:Math.max(0,el.offsetTop-6),behavior:'smooth'});
+      else if(el.offsetTop+el.offsetHeight>track.scrollTop+track.clientHeight) track.scrollTo({top:el.offsetTop+el.offsetHeight-track.clientHeight+6,behavior:'smooth'});
+      return;
+    }
     if(el.offsetLeft<track.scrollLeft) track.scrollTo({left:Math.max(0,el.offsetLeft-10),behavior:'smooth'});
     else if(el.offsetLeft+el.offsetWidth>track.scrollLeft+track.clientWidth) track.scrollTo({left:el.offsetLeft+el.offsetWidth-track.clientWidth+10,behavior:'smooth'});
   }
@@ -494,6 +525,7 @@ export class Editor {
           item.state=cancelled?'Cancelled':'Failed';item.error=cancelled?undefined:(error as Error).message;
         }
         this.renderToolbar();this.renderQueue();
+        if(item===this.current) this.renderStage();
       }
     };
     await worker(); // images are compressed one at a time, in queue order
@@ -607,7 +639,8 @@ export class Editor {
       case 'cancel':this.stop();break;
       case 'zip-selected':case 'zip-all':
         void this.exportBatch(this.entries.filter(item=>action==='zip-all'||item.selected)).catch(error=>this.hooks.toast(error.message));break;
-      case 'download':if(entry.result && entry.state==='Ready') {
+      case 'download':if(this.count>1) {void this.exportBatch(this.entries.slice()).catch(error=>this.hooks.toast(error.message));break;}
+        if(entry.result && entry.state==='Ready') {
         download(entry.result.blob,outputName(entry.file.name,this.effective,{...this.ex,folders:false}));
         event('single_export',{images:1,saved:entry.file.size-entry.result.blob.size});
       }break;
