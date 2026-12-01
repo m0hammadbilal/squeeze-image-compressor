@@ -54,7 +54,7 @@ test('adding another image unlocks overrides and ZIP download immediately',async
   await expect(page.locator('#metrics')).toContainText('256 × 256',{timeout:25_000});
   // two or more images are compressed one by one and the ZIP is saved automatically
   const [batch]=await Promise.all([page.waitForEvent('download',{timeout:30_000}),upload(page,'first.png','image/png',logo)]);
-  await expect(page.getByRole('button',{name:'2 files',exact:true})).toBeVisible();
+  await expect(page.locator('#gallery .thumb')).toHaveCount(2);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Process batch'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Batch ZIP'})).toHaveCount(0);
@@ -68,9 +68,7 @@ test('adding another image unlocks overrides and ZIP download immediately',async
 test('opening batch import keeps each file and private endpoints are inaccessible',async({page,request})=>{
   await page.goto('/');
   await page.locator('#files').setInputFiles([input('first.png','image/png',logo),input('second.png','image/png',logo)]);
-  await page.getByRole('button',{name:'2 files',exact:true}).click();
-  const queue=page.getByRole('dialog',{name:'Images',exact:true});
-  await queue.getByRole('button',{name:'second.png',exact:true}).click();
+  await page.locator('#gallery .thumb').nth(1).click();
   const saved=await result(page); // with several images the download button saves one ZIP of all of them
   expect(saved.file).toBe('Squeeze-images.zip');
   const {ZipReader,Uint8ArrayReader}=await import('@zip.js/zip.js');

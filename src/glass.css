@@ -166,6 +166,7 @@ body {
 }
 .field select option {background:#1d112a;color:#fff}
 .preset-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.inspector .preset-actions {grid-template-columns:repeat(3,minmax(0,1fr))}
 .button.tile {flex-direction:column;gap:4px;min-height:62px;padding:8px 4px;font-size:13px;border-radius:15px}
 .button.tile span {line-height:1.1}
 input[type=checkbox] {accent-color:var(--pink)}

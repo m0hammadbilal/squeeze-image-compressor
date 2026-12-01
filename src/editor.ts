@@ -61,7 +61,7 @@ export class Editor {
     this.ex={...defaultExport,...load('export',{})};
     this.pool.setSize(this.ex.lowMemory?1:2);
     byId('editor-header').innerHTML=`<div class="file-tools">${button('add','<span>Add<span class="wide"> Images</span></span>',{kind:'primary',graphic:'plus',title:'Add Images'})}
-      ${button('folder','Folder',{kind:'optional',graphic:'folder'})}${button('queue','<span id="queue-count">1 file</span>',{graphic:'files'})}</div>
+      ${button('folder','Folder',{kind:'optional',graphic:'folder'})}</div>
       <div class="compare-tools"><div class="segmented" aria-label="Comparison mode"><button data-action="original-view" aria-pressed="true">Original</button><button data-action="ab" aria-pressed="false">A/B</button></div>
       ${button('settings','',{graphic:'settings',title:'Settings'})}</div>`;
     byId('editor').innerHTML=`
@@ -152,7 +152,6 @@ export class Editor {
   }
   private refresh() {
     if(!this.count) return;
-    byId('queue-count').textContent=this.count+(this.count===1?' file':' files');
     byId('image-label').innerHTML=esc(this.current.file.name)+(this.count>1?` <small>${this.index+1} / ${this.count}</small>`:'');
     byId('image-label').title=this.current.file.name;
     this.renderPanel();
@@ -286,13 +285,10 @@ export class Editor {
     toolbar.innerHTML=`<span class="status" title="${esc(shown)}">${esc(shown)}</span>`+
       (this.ab?button('capture-a','Set A'):'')+
       (this.batch?button('cancel','Cancel'):'')+
-      (entry.state==='Failed' || entry.state==='Cancelled'?button('retry','Retry'):'')+
-      (this.count>1?button('zip-selected','Selected ZIP',{graphic:'archive'}):'');
+      (entry.state==='Failed' || entry.state==='Cancelled'?button('retry','Retry'):'');
     const allReady=this.entries.every(item=>item.state==='Ready' && !!item.result);
     document.querySelector<HTMLButtonElement>('[data-action=download]')!.disabled=this.count>1?!allReady||this.batch:!ready;
     toolbar.querySelectorAll<HTMLButtonElement>('[data-action^=zip]').forEach(item=>item.disabled=this.batch);
-    const selected=toolbar.querySelector<HTMLButtonElement>('[data-action=zip-selected]');
-    if(selected && !this.entries.some(item=>item.selected)) selected.disabled=true;
     if(focused) toolbar.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus({preventScroll:true});
     if(byId('announcer').textContent!==status) byId('announcer').textContent=status;
   }
