@@ -153,28 +153,28 @@ test('editor and settings remain reachable on 320, 390, 768, and 1440 px and in 
       const root=document.documentElement,main=document.querySelector('#main')!;
       return [root.scrollWidth-root.clientWidth,root.scrollHeight-root.clientHeight,main.scrollWidth-main.clientWidth,main.scrollHeight-main.clientHeight];
     });
-    expect(await viewport()).toEqual([0,0,0,0]);
+    expect(await viewport(),'overflow at '+width+'x'+height).toEqual([0,0,0,0]);
     await upload(page,'layout.png','image/png',logo);
     await expect(page.locator('[data-action=download]')).toBeEnabled({timeout:25_000});
-    expect(await viewport()).toEqual([0,0,0,0]);
+    expect(await viewport(),'overflow at '+width+'x'+height).toEqual([0,0,0,0]);
     const settings=page.getByRole('button',{name:'Settings',exact:true});
     if(await settings.getAttribute('aria-expanded')==='false') await settings.click();
     await page.getByRole('tab',{name:'Format'}).click();
     await expect(page.getByLabel('Output format')).toBeVisible();
-    expect(await viewport()).toEqual([0,0,0,0]);
+    expect(await viewport(),'overflow at '+width+'x'+height).toEqual([0,0,0,0]);
     if(width<=800) {
       const sheet=await page.locator('#inspector').boundingBox();
       const workspace=await page.locator('.workspace').boundingBox();
       expect(sheet!.x).toBeGreaterThanOrEqual(0);
       expect(sheet!.x+sheet!.width).toBeLessThanOrEqual(width);
-      expect(workspace!.width).toBe(width);
+      expect(workspace!.width).toBe(width-16); // 8px editor padding on each side
       const download=await page.getByRole('button',{name:'Download',exact:true}).boundingBox();
       expect(sheet!.y+sheet!.height).toBeLessThanOrEqual(download!.y);
     }
     if(width===390) await page.screenshot({path:'test-results/mobile-settings.png'});
     await page.getByRole('button',{name:'Close settings'}).click();
     await expect(settings).toBeFocused();
-    expect(await viewport()).toEqual([0,0,0,0]);
+    expect(await viewport(),'overflow at '+width+'x'+height).toEqual([0,0,0,0]);
   }
 });
 test('50 mixed jobs exercise real worker bytes, orientation, transparency, corruption and concurrency',async({page})=>{
@@ -201,7 +201,7 @@ test('50 mixed jobs exercise real worker bytes, orientation, transparency, corru
           const index=next++,file=queue[index];
           peak=Math.max(peak,++active);
           const job:any=await new Promise((resolve,reject)=>{
-            w.onmessage=e=>resolve(e.data);
+            w.onmessage=e=>{if(e.data.progress!==undefined) return;resolve(e.data);};
             w.onerror=reject;
             w.postMessage({file,settings:file===alpha?{...settings,format:'png'}:settings,preview:false});
           });

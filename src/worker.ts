@@ -160,13 +160,17 @@ async function renderDecoded(blob: Blob, s: Settings) {
     return surface.convertToBlob();
   }
 }
+const progress = (value: number) => self.postMessage({progress:Math.round(value)});
 async function processImage(file: File,s: Settings,preview: boolean,variant?: number) {
+  progress(3);
   if(file.size>400_000_000) throw new Error('Files over 400 MB are too large to process.');
   const buffer=await file.arrayBuffer();
+  progress(8);
   const animation=animated(buffer);
   if(animation && s.format!=='original' && !s.flatten) throw new Error('Animated image. Choose Original passthrough or enable first-frame export.');
   const preserve=s.format==='webp' && s.lossless && s.exact && !animation;
   const src=await decode(file,buffer,preserve);
+  progress(30);
   const sourceWidth=src.width, sourceHeight=src.height;
   try {
     limit(sourceWidth,sourceHeight);
@@ -211,6 +215,7 @@ async function processImage(file: File,s: Settings,preview: boolean,variant?: nu
     cropped.ctx.drawImage(source,g.x,g.y,g.sw,g.sh,0,0,stageWidth,stageHeight);
     const staged=stageWidth!==cropWidth || stageHeight!==cropHeight;
     cropWidth=stageWidth;cropHeight=stageHeight;
+    progress(48);
     const sourcePreview=preview?(s.rotate || src instanceof ImageData || g.x || g.y || staged
       ? await cropped.surface.convertToBlob():file):undefined;
     const direct=preserve && src instanceof ImageData && !s.rotate && !g.x && !g.y && !staged;
@@ -235,8 +240,10 @@ async function processImage(file: File,s: Settings,preview: boolean,variant?: nu
       flat.ctx.fillRect(0,0,g.width,g.height);
       pixels=flat.ctx.getImageData(0,0,g.width,g.height);
     }
+    progress(65);
     if(s.palette) quantize(pixels,s.colors,s.dither);
     let blob=await encode(pixels,s,s.quality);
+    progress(82);
     const target=s.target*1024;
     if(target && lossy(s) && blob.size>target) {
       let low=Math.min(s.quality,s.minQuality), high=s.quality-1;
@@ -244,11 +251,13 @@ async function processImage(file: File,s: Settings,preview: boolean,variant?: nu
       for(let attempt=0;attempt<7 && low<=high;attempt++) {
         const quality=attempt===0?low:Math.ceil((low+high)/2);
         const candidate=await encode(pixels,s,quality);
+        progress(82+attempt*2);
         if(candidate.size<=target) {best=candidate;low=quality+1;}
         else {if(!best && candidate.size<blob.size) blob=candidate;high=quality-1;}
       }
       if(best) blob=best;
     }
+    progress(96);
     return {blob,preview:preview?await renderDecoded(blob,s):undefined,sourcePreview,
       width:g.width,height:g.height,sourceWidth,sourceHeight,animation,metTarget:!target || !lossy(s) || blob.size<=target};
   } finally {

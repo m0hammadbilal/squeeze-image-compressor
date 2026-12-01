@@ -7,7 +7,7 @@ import { event } from './telemetry';
 
 export type EntryInput={file:File;path:string};
 type Entry=EntryInput & {
-  id:string; selected:boolean; settings?:Settings; result?:Result; key?:string;
+  id:string; selected:boolean; settings?:Settings; result?:Result; key?:string; progress?:number; thumb?:string;
   state:'Waiting'|'Processing'|'Ready'|'Failed'|'Cancelled'; error?:string;
 };
 type Hooks={choose:(folder?:boolean)=>void;toast:(message:string)=>void;clear:()=>void};
@@ -50,6 +50,8 @@ export class Editor {
   private stageKey='';
   private visibleBlobs:(Blob|undefined)[]=[];
   private urls:string[]=[];
+  private thumbEls=new Map<string,HTMLButtonElement>();
+  private thumbQueue:Promise<void>=Promise.resolve();
   private hooks:Hooks;
   constructor(hooks:Hooks) {
     this.hooks=hooks;
@@ -58,8 +60,8 @@ export class Editor {
     try {if(recent) {this.settings=validateSettings(recent.settings);this.preset=recent.preset;}} catch {}
     this.ex={...defaultExport,...load('export',{})};
     this.pool.setSize(this.ex.lowMemory?1:2);
-    byId('editor-header').innerHTML=`<div class="file-tools">${button('add','<span>Add<span class="wide"> Images</span></span>',{graphic:'plus',title:'Add Images'})}
-      ${button('folder','Folder',{kind:'optional'})}${button('queue','<span id="queue-count">1 file</span>',{graphic:'files'})}</div>
+    byId('editor-header').innerHTML=`<div class="file-tools">${button('add','<span>Add<span class="wide"> Images</span></span>',{kind:'primary',graphic:'plus',title:'Add Images'})}
+      ${button('folder','Folder',{kind:'optional',graphic:'folder'})}${button('queue','<span id="queue-count">1 file</span>',{graphic:'files'})}</div>
       <div class="compare-tools"><div class="segmented" aria-label="Comparison mode"><button data-action="original-view" aria-pressed="true">Original</button><button data-action="ab" aria-pressed="false">A/B</button></div>
       ${button('settings','',{graphic:'settings',title:'Settings'})}</div>`;
     byId('editor').innerHTML=`
@@ -67,15 +69,20 @@ export class Editor {
         <div class="stage" id="stage">
           <div class="viewport" id="viewport"><div class="compare-box" id="compare-box"><div class="layer after" id="layer-after"></div><div class="layer before" id="layer-before"></div><div tabindex="0" role="slider" aria-label="Comparison split" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" class="comparison" id="handle"><span>${icon('compare')}</span></div></div></div>
           <div id="empty-stage" class="empty-stage"></div><div class="comparison-labels" id="comparison-labels"><span id="before-label">Original</span><span id="after-label">Output</span></div>
+          <button type="button" class="stage-arrow prev" data-action="prev-image" aria-label="Previous image" hidden>${icon('left')}</button><button type="button" class="stage-arrow next" data-action="next-image" aria-label="Next image" hidden>${icon('right')}</button>
           <div class="segmented zoom" aria-label="Zoom"><button data-action="fit" aria-pressed="true">Fit</button><button data-action="actual" aria-pressed="false">100%</button></div>
         </div>
       </div>
+      <section class="gallery" id="gallery" aria-label="Image gallery" hidden>
+        <div class="gallery-head"><span class="gallery-title" id="gallery-title"></span><span class="gallery-status" id="gallery-status"></span></div>
+        <div class="gallery-body"><button type="button" class="gallery-arrow" data-action="gallery-prev" aria-label="Scroll thumbnails left">${icon('left')}</button><div class="gallery-track" id="gallery-track"></div><button type="button" class="gallery-arrow" data-action="gallery-next" aria-label="Scroll thumbnails right">${icon('right')}</button></div>
+      </section>
       <aside class="inspector" id="inspector" aria-label="Settings">
-        <div class="tabs" role="tablist" aria-label="Settings categories">${['Resize','Format','Export'].map(name=>`<button role="tab" id="tab-${name}" aria-controls="panel" data-tab="${name}">${name}</button>`).join('')}${button('settings-close','',{graphic:'x',title:'Close settings'})}</div>
+        <div class="tabs" role="tablist" aria-label="Settings categories">${(['Resize','Format','Export'] as const).map(name=>`<button role="tab" id="tab-${name}" aria-controls="panel" data-tab="${name}">${icon(name==='Resize'?'expand':name==='Format'?'image':'download')}<span>${name}</span></button>`).join('')}${button('settings-close','',{graphic:'x',title:'Close settings'})}</div>
         <div class="panel-scroll" id="panel" role="tabpanel" tabindex="0"></div>
       </aside>
       <footer class="editor-footer" id="metrics">
-        <div class="source-info"><div class="image-label" id="image-label"></div><div class="source-stat" id="source-stat"></div></div>
+        <div class="source-info"><span class="file-icon">${icon('image')}</span><div class="source-text"><div class="image-label" id="image-label"></div><div class="source-stat" id="source-stat"></div></div></div>
         <div class="toolbar" id="toolbar"></div>
         <div class="export-dock">
           <div class="result-stat" id="result-stat"></div>
@@ -102,6 +109,7 @@ export class Editor {
     new ResizeObserver(()=>this.layout()).observe(byId('stage'));
     const footer=byId('metrics');
     new ResizeObserver(()=>byId('editor').style.setProperty('--editor-footer-height',footer.offsetHeight+'px')).observe(footer);
+    byId('gallery-track').addEventListener('scroll',()=>this.galleryArrows(),{passive:true});
     this.setupComparison();
   }
   get count(){return this.entries.length;}
@@ -111,7 +119,9 @@ export class Editor {
   private fingerprint(entry:Entry){return JSON.stringify(entry.settings??this.settings);}
   add(input:EntryInput[]) {
     const empty=!this.count;
-    this.entries.push(...input.map(entry=>({...entry,id:crypto.randomUUID(),selected:true,state:'Waiting' as const})));
+    const created=input.map(entry=>({...entry,id:crypto.randomUUID(),selected:true,state:'Waiting' as const}));
+    this.entries.push(...created);
+    for(const entry of created) this.makeThumb(entry);
     if(empty) {this.index=0;this.split=50;this.zoom=0;this.pan={x:0,y:0};}
     this.resultsChanged();
     this.refresh();
@@ -149,7 +159,8 @@ export class Editor {
       if(entry.key!==key || !entry.result?.preview || entry.state!=='Ready') {
         if(!this.batch) {entry.state='Processing';entry.error=undefined;}
         this.renderStage();this.renderToolbar();this.renderQueue();
-        const result=await this.pool.run('preview:'+entry.id,entry.file,config,true);
+        entry.progress=0;
+        const result=await this.pool.run('preview:'+entry.id,entry.file,config,true,undefined,percent=>this.progress(entry,percent));
         if(version!==this.version || this.current!==entry || this.fingerprint(entry)!==key) return;
         this.complete(entry,result,key);
       }
@@ -246,11 +257,12 @@ export class Editor {
     const toolbar=byId('toolbar');
     const was=document.activeElement as HTMLElement;
     const focused=toolbar.contains(was)?was.dataset.action:undefined;
-    toolbar.innerHTML=`<span class="status" title="${esc(status)}">${esc(status)}</span>`+
+    const shown=this.batch&&this.count>1?'':status; // the gallery header reports batch progress
+    toolbar.innerHTML=`<span class="status" title="${esc(shown)}">${esc(shown)}</span>`+
       (this.ab?button('capture-a','Set A'):'')+
-      (this.batch?button('cancel','Cancel'):this.count>1?button('process','Process batch'):'')+
+      (this.batch?button('cancel','Cancel'):this.count>1?button('process','Process batch',{graphic:'play'}):'')+
       (entry.state==='Failed' || entry.state==='Cancelled'?button('retry','Retry'):'')+
-      (this.count>1?button('zip-selected','Selected ZIP')+button('zip-all','Batch ZIP',{kind:'primary'}):'');
+      (this.count>1?button('zip-selected','Selected ZIP',{graphic:'archive'})+button('zip-all','Batch ZIP',{kind:'primary',graphic:'layers'}):'');
     document.querySelector<HTMLButtonElement>('[data-action=download]')!.disabled=!ready;
     toolbar.querySelectorAll<HTMLButtonElement>('[data-action^=zip]').forEach(item=>item.disabled=this.batch);
     const selected=toolbar.querySelector<HTMLButtonElement>('[data-action=zip-selected]');
@@ -259,6 +271,7 @@ export class Editor {
     if(byId('announcer').textContent!==status) byId('announcer').textContent=status;
   }
   private renderQueue() {
+    this.renderGallery();
     const dlg=byId<HTMLDialogElement>('queue-dialog');
     if(!dlg.open) return;
     const pageSize=7, pages=Math.max(1,Math.ceil(this.count/pageSize));
@@ -294,13 +307,15 @@ export class Editor {
   private renderStage() {
     const entry=this.current;
     if(!entry) return;
+    for(const [action,disabled] of [['prev-image',this.index<=0],['next-image',this.index>=this.count-1]] as const) {
+      const arrow=document.querySelector<HTMLButtonElement>(`[data-action=${action}]`);
+      if(arrow) {arrow.hidden=this.count<2;arrow.disabled=disabled;}
+    }
     const r=entry.key===this.fingerprint(entry)?entry.result:undefined;
     const a=this.ab?this.aResult:undefined;
     const reference=this.ab?a?.preview:r?.sourcePreview;
     this.setImages(reference,r?.preview);
     if(r) {this.boxWidth=r.width;this.boxHeight=r.height;}
-    byId('before-label').textContent=this.ab?'Settings A':'Original';
-    byId('after-label').textContent=this.ab?'Settings B':formats[this.effective.format][0];
     byId('handle').hidden=!reference || !r?.preview;
     byId('compare-box').hidden=!r?.preview;
     byId('comparison-labels').hidden=!r?.preview;
@@ -313,6 +328,11 @@ export class Editor {
     byId('source-stat').innerHTML=sourceLabel;
     const percent=Math.abs(delta).toFixed(1)+'%';
     const change=delta===0?'Same size':percent+(delta<0?' larger':' smaller');
+    const meta=(parts:(string|undefined)[])=>parts.filter(Boolean).join(' · ');
+    byId('before-label').innerHTML=a?`<b>Settings A</b><small>${a.width} × ${a.height} · ${bytes(a.blob.size)}</small>`:
+      `<b>Original</b><small>${meta([r?r.sourceWidth+' × '+r.sourceHeight:undefined,bytes(entry.file.size)])}</small>`;
+    byId('after-label').innerHTML=r?`<b>${this.ab?'Settings B':delta<0?'Larger':'Compressed'} (${delta<0?'+':''}${Math.abs(delta).toFixed(0)}%)</b><small>${meta([formats[this.effective.format][0],r.width+' × '+r.height,bytes(r.blob.size)])}</small>`:
+      `<b>${this.ab?'Settings B':formats[this.effective.format][0]}</b>`;
     byId('result-stat').innerHTML=r?
       `<div class="change-badge ${delta<0?'gain':''}" title="${change}"><span aria-hidden="true">${delta<0?'↑':delta>0?'↓':'='}</span><b aria-hidden="true">${percent}</b><span class="sr-only">${change}</span></div>
        <div class="result-details"><b>${bytes(r.blob.size)}</b><span>${r.width} × ${r.height}</span>${r.metTarget?'':'<span class="target-missed">Target missed</span>'}</div>`:
@@ -365,11 +385,91 @@ export class Editor {
       this.renderPanel();byId('tab-'+this.tab).focus();
     });
   }
+  private progress(entry:Entry,percent:number) {
+    entry.progress=percent;
+    const el=this.thumbEls.get(entry.id);
+    if(!el) return;
+    el.style.setProperty('--p',String(percent));
+    const text=el.querySelector('.ring-text');
+    if(text) text.textContent=percent+'%';
+    el.querySelector('.ring')?.setAttribute('aria-valuenow',String(percent));
+  }
+  private dropThumb(entry:Entry) {
+    if(entry.thumb) URL.revokeObjectURL(entry.thumb);
+    entry.thumb=undefined;
+    this.thumbEls.get(entry.id)?.remove();this.thumbEls.delete(entry.id);
+  }
+  private makeThumb(entry:Entry) {
+    // Thumbnails are decoded one at a time at a small size, so a folder of large photos stays light on memory.
+    this.thumbQueue=this.thumbQueue.then(async()=>{
+      if(!this.entries.includes(entry)) return;
+      try {
+        const bitmap=await createImageBitmap(entry.file,{resizeWidth:260,resizeQuality:'medium',imageOrientation:'from-image'});
+        const surface=document.createElement('canvas');
+        surface.width=bitmap.width;surface.height=bitmap.height;
+        surface.getContext('2d')!.drawImage(bitmap,0,0);bitmap.close();
+        const blob=await new Promise<Blob|null>(resolve=>surface.toBlob(resolve,'image/webp',.82));
+        if(blob && this.entries.includes(entry)) entry.thumb=URL.createObjectURL(blob);
+      } catch {}
+      this.renderGallery();
+    });
+  }
+  private galleryArrows() {
+    const track=byId('gallery-track');
+    const [prev,next]=Array.from(document.querySelectorAll<HTMLButtonElement>('.gallery-arrow'));
+    if(prev) prev.disabled=track.scrollLeft<=2;
+    if(next) next.disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-2;
+  }
+  private revealThumb() {
+    const el=this.current&&this.thumbEls.get(this.current.id),track=byId('gallery-track');
+    if(!el) return;
+    if(el.offsetLeft<track.scrollLeft) track.scrollTo({left:Math.max(0,el.offsetLeft-10),behavior:'smooth'});
+    else if(el.offsetLeft+el.offsetWidth>track.scrollLeft+track.clientWidth) track.scrollTo({left:el.offsetLeft+el.offsetWidth-track.clientWidth+10,behavior:'smooth'});
+  }
+  private renderGallery() {
+    const gallery=byId('gallery'),multi=this.count>1;
+    gallery.hidden=!multi;
+    if(!multi) return;
+    const track=byId('gallery-track');
+    const ids=new Set(this.entries.map(entry=>entry.id));
+    for(const [id,el] of this.thumbEls) if(!ids.has(id)) {el.remove();this.thumbEls.delete(id);}
+    const done=this.entries.filter(item=>item.state==='Ready').length,failed=this.entries.filter(item=>item.state==='Failed').length;
+    byId('gallery-title').innerHTML=`<span class="gallery-icon">${icon('layers')}</span><b>${this.count} images</b><span class="dot">·</span>${
+      (this.batch?`Compressing (${Math.min(done+1,this.count)}/${this.count})`:done===this.count?'All compressed':`${done} of ${this.count} ready`)+(failed?`<span class="dot">·</span>${failed} failed`:'')}`;
+    byId('gallery-status').innerHTML=this.batch?'<span class="spinner" aria-hidden="true"></span>Processing one image at a time…':'';
+    this.entries.forEach((entry,i)=>{
+      let el=this.thumbEls.get(entry.id);
+      if(!el) {
+        el=document.createElement('button');
+        el.type='button';el.className='thumb';el.dataset.action='thumb';el.dataset.item=entry.id;
+        this.thumbEls.set(entry.id,el);
+      }
+      if(track.children[i]!==el) track.insertBefore(el,track.children[i]??null);
+      const active=entry===this.current,n=i+1;
+      const label=entry.state==='Ready' && entry.result?`${n}. ${bytes(entry.file.size)} → ${bytes(entry.result.blob.size)}`:
+        entry.state==='Processing'?`${n}. ${bytes(entry.file.size)} · Compressing…`:
+        entry.state==='Failed'?`${n}. Failed`:entry.state==='Cancelled'?`${n}. Cancelled`:`${n}. Queued…`;
+      const signature=[label,entry.state,entry.thumb,active,entry.error].join('|');
+      if(el.dataset.signature===signature) return;
+      el.dataset.signature=signature;
+      el.classList.toggle('active',active);
+      el.dataset.state=entry.state;
+      if(active) el.setAttribute('aria-current','true');else el.removeAttribute('aria-current');
+      el.title=entry.file.name+(entry.error?': '+entry.error:'');
+      el.setAttribute('aria-label',`${entry.file.name}, ${label.replace(/^\d+\. /,'')}`);
+      el.style.setProperty('--p',String(entry.progress??0));
+      const badge=entry.state==='Ready'?`<span class="badge done">${icon('check')}</span>`:
+        entry.state==='Processing'?`<span class="ring" role="progressbar" aria-label="Compression progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${entry.progress??0}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="track" cx="24" cy="24" r="20"/><circle class="arc" cx="24" cy="24" r="20" pathLength="100"/></svg><span class="ring-text">${entry.progress??0}%</span></span>`:
+        entry.state==='Failed'?`<span class="badge failed">${icon('alert')}</span>`:`<span class="badge queued">${icon('clock')}</span>`;
+      el.innerHTML=`<span class="thumb-img">${entry.thumb?`<img src="${entry.thumb}" alt="" draggable="false">`:`<span class="thumb-empty">${icon('image')}</span>`}${badge}</span><span class="thumb-label">${esc(label)}</span>`;
+    });
+    this.galleryArrows();
+  }
   private select(index:number) {
     this.index=index;this.aResult=undefined;
     this.pan={x:0,y:0};this.zoom=0;this.split=50;
     this.version++;this.pool.cancel(key=>key.startsWith('preview:'));
-    this.refresh();this.layout();
+    this.refresh();this.layout();this.revealThumb();
   }
   private async process(list:Entry[],retryUnavailable=false) {
     if(this.batch) return;
@@ -385,7 +485,8 @@ export class Editor {
         item.state='Processing';
         this.renderToolbar();this.renderQueue();
         try {
-          const result=await this.pool.run('batch:'+token+':'+item.id,item.file,item.settings??this.settings);
+          item.progress=0;
+          const result=await this.pool.run('batch:'+token+':'+item.id,item.file,item.settings??this.settings,false,undefined,percent=>this.progress(item,percent));
           if(this.entries.includes(item) && this.fingerprint(item)===key) this.complete(item,result,key);
         } catch(error) {
           if(!this.entries.includes(item) || item.state!=='Processing') continue;
@@ -395,7 +496,7 @@ export class Editor {
         this.renderToolbar();this.renderQueue();
       }
     };
-    await Promise.all(Array.from({length:this.pool.size},worker));
+    await worker(); // images are compressed one at a time, in queue order
     if(token!==this.batchToken) return false;
     this.batch=false;
     this.refresh();
@@ -478,18 +579,21 @@ export class Editor {
       case 'settings':this.panel=!this.panel;this.renderPanel();break;
       case 'settings-close':this.panel=false;this.renderPanel();document.querySelector<HTMLElement>('[data-action=settings]')?.focus();break;
       case 'queue':this.page=Math.floor(this.index/7);queue.showModal();this.renderQueue();queue.querySelector<HTMLElement>('[aria-current=true]')?.focus();break;
+      case 'prev-image':case 'next-image':{const next=this.index+(action==='next-image'?1:-1);if(next>=0&&next<this.count) this.select(next);break;}
+      case 'gallery-prev':case 'gallery-next':{const track=byId('gallery-track');track.scrollBy({left:(action==='gallery-next'?1:-1)*track.clientWidth*.8,behavior:'smooth'});break;}
       case 'previous':this.page--;this.renderQueue();break;
       case 'next':this.page++;this.renderQueue();break;
-      case 'select':{const index=this.entries.findIndex(item=>item.id===element.dataset.item);if(index>=0){queue.close();this.select(index);}break;}
+      case 'select':case 'thumb':{const index=this.entries.findIndex(item=>item.id===element.dataset.item);if(index>=0){queue.close();this.select(index);}break;}
       case 'select-all':case 'select-none':for(const item of this.entries) item.selected=action==='select-all';this.renderQueue();this.renderToolbar();break;
       case 'remove': {
         this.pool.cancel(key=>key.includes(entry.id));
+        this.dropThumb(entry);
         this.entries.splice(this.index,1);
         if(!this.count){queue.close();this.stop();this.hooks.clear();break;}
         this.select(Math.min(this.index,this.count-1));break;
       }
       case 'clear':
-        queue.close();this.stop();this.pool.cancel(()=>true);this.entries=[];this.aResult=undefined;this.setImages();this.hooks.clear();break;
+        queue.close();this.stop();this.pool.cancel(()=>true);this.entries.forEach(item=>this.dropThumb(item));this.entries=[];this.thumbEls.clear();byId('gallery-track').replaceChildren();this.aResult=undefined;this.setImages();this.hooks.clear();break;
       case 'original-view':case 'ab':
         this.ab=action==='ab';this.aResult=undefined;
         if(this.ab && !this.reference) this.reference={...this.effective};

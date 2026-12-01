@@ -5,7 +5,7 @@ export type Result = {
 };
 type Job = {
   key:string; file:File; settings:Settings; preview:boolean; variant?:number;
-  resolve:(r:Result)=>void; reject:(error:Error)=>void;
+  resolve:(r:Result)=>void; reject:(error:Error)=>void; onProgress?:(percent:number)=>void;
 };
 export class Pool {
   private queue: Job[] = [];
@@ -13,9 +13,9 @@ export class Pool {
   private idle: Worker[] = [];
   private idleTimer=0;
   size=2;
-  run(key:string,file:File,settings:Settings,preview=false,variant?:number) {
+  run(key:string,file:File,settings:Settings,preview=false,variant?:number,onProgress?:(percent:number)=>void) {
     return new Promise<Result>((resolve,reject)=>{
-      const job={key,file,settings,preview,variant,resolve,reject};
+      const job={key,file,settings,preview,variant,resolve,reject,onProgress};
       if(preview) this.queue.unshift(job); else this.queue.push(job);
       this.pump();
     });
@@ -54,7 +54,7 @@ export class Pool {
         if(failure) job.reject(failure); else job.resolve(result!);
         this.pump();
       };
-      worker.onmessage=({data})=>data.error?settle(new Error(data.error)):settle(undefined,data.result);
+      worker.onmessage=({data})=>data.progress!==undefined?job.onProgress?.(data.progress):data.error?settle(new Error(data.error)):settle(undefined,data.result);
       worker.onerror=()=>settle(new Error('The image worker stopped unexpectedly.'),undefined,true);
       worker.onmessageerror=()=>settle(new Error('Image data could not be transferred.'),undefined,true);
       try {worker.postMessage({file:job.file,settings:job.settings,preview:job.preview,variant:job.variant});}
